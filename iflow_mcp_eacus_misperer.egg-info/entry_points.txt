@@ -1,0 +1,2 @@
+[console_scripts]
+misp-mcp = server.server:main

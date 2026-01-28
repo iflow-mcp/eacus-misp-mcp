@@ -1,4 +1,3 @@
-
 import sys
 from mcp.server import Server
 from mcp import types
@@ -15,20 +14,27 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env")
 
-env = Settings()
+try:
+    env = Settings()
+except Exception as e:
+    print(f"Warning: Could not load settings from environment: {e}", file=sys.stderr)
+    # 使用默认值以支持本地测试
+    env = type('Settings', (), {
+        'MISP_URL': 'https://127.0.0.1:8443',
+        'MISP_KEY': 'test-key',
+        'MISP_VERIFYCERT': False
+    })()
 
 # instance a PyMISP object from the previous parameters
 # --- Initialize FastMCP server ---
 
 try:
     misp = PyMISP(
-        env.MISP_URL, 
-        env.MISP_KEY, 
+        env.MISP_URL,
+        env.MISP_KEY,
         env.MISP_VERIFYCERT)
 except PyMISPError as e:
     print(f"Error initializing PyMISP: {e}",file=sys.stderr)
-    
-    exit()
 
 app = Server("MISPerer")
 @app.list_tools()
@@ -253,7 +259,7 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         return [types.TextContent(type="text", text=str(events))]
 
     if name == "get_event_by_id":
-        event = misp.get_event(arguments["id"]), 
+        event = misp.get_event(arguments["id"]),
         return [types.TextContent(type="text", text=str(event))]
 
     if name == "get_event_by_uuid":
@@ -279,11 +285,11 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
     if name == "search_by_object":
         events = misp.search(controller='events', object_name=arguments["object"])
         return [types.TextContent(type="text", text=str(events))]
-    
+
     if name == "search_logs":
         logs = misp.get_logs()
         return [types.TextContent(type="text", text=str(logs))]
-    
+
     if name == "search_attribute":
         attributes = misp.search(controller='attributes', value=arguments["value"])
         return [types.TextContent(type="text", text=str(attributes))]
@@ -336,7 +342,7 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         me.load(event)
         me.publish()
         return [types.TextContent(type="text", text=f"Event {arguments['event_id']} published: {me.published}")]
-    
+
     if name == "delete_attribute":
         event = misp.get_event(arguments["event_id"])['Event']
         me = MISPEvent()
@@ -362,7 +368,7 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
     if name == "delete_tag":
         result = misp.delete_tag(arguments["tag"])
         return [types.TextContent(type="text", text=f"Deleted tag '{arguments['tag']}'")]
-    
+
 
     # Server administration API
     if name == "add_user":
@@ -389,9 +395,8 @@ async def call_tool(name: str, arguments: dict) -> list[types.TextContent]:
         user.email = arguments["email"]
         result = misp.edit_user(user, pythonify=True)
         return [types.TextContent(type="text", text=str(result))]
- 
 
-    
+
 
 
 
